@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install indra CLI (prebuilt, checksum-verified)
+        run: |
+          set -euo pipefail
+          ASSET=indra-x86_64-unknown-linux-gnu.tar.gz
+          BASE=https://github.com/MoonstripeCybernetics/indra_db/releases/download/v0.1.10
+          curl -fsSL -o "$ASSET" "$BASE/$ASSET"
+          EXPECTED=$(curl -fsSL "$BASE/$ASSET.sha256" | awk '{print $1}')
+          ACTUAL=$(sha256sum "$ASSET" | awk '{print $1}')
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "Checksum mismatch: expected $EXPECTED, got $ACTUAL" >&2
+            exit 1
+          fi
+          tar xzf "$ASSET"
+          sudo install -m 755 indra /usr/local/bin/indra
+          indra --version
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun test
