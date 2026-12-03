@@ -278,12 +278,38 @@ export class IndraClient {
     const fullArgs = ["-d", this.config.databasePath, "-f", "json", "--embedder", "hf", ...args];
 
     return new Promise((resolve, reject) => {
-      const proc = spawn(this.binaryPath!, fullArgs, {
-        timeout: this.config.timeout,
-      });
+      const proc = spawn(this.binaryPath!, fullArgs);
 
       let stdout = "";
       let stderr = "";
+      let settled = false;
+
+      // Bun's child_process.spawn does not reliably honor the `timeout`
+      // option (CI: embedding-backed commands hang past the test timeout),
+      // so enforce the timeout ourselves and kill the child explicitly.
+      const finish = (fn: (v: any) => void, value: any) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn(value);
+      };
+
+      const timer = setTimeout(() => {
+        try {
+          proc.kill("SIGKILL");
+        } catch {
+          // already gone
+        }
+        finish(
+          reject,
+          new IndraError(
+            `Command timed out after ${this.config.timeout}ms: indra ${args.join(" ")}`,
+            -1,
+            stderr || stdout,
+            ["indra", ...fullArgs]
+          )
+        );
+      }, this.config.timeout);
 
       proc.stdout.on("data", (d) => (stdout += d.toString()));
       proc.stderr.on("data", (d) => (stderr += d.toString()));
@@ -293,16 +319,17 @@ export class IndraClient {
           try {
             // Handle empty output (some commands may not return JSON)
             if (!stdout.trim()) {
-              resolve({} as T);
+              finish(resolve, {} as T);
               return;
             }
-            resolve(JSON.parse(stdout) as T);
+            finish(resolve, JSON.parse(stdout) as T);
           } catch (e) {
             // If JSON parsing fails, return raw output
-            resolve(stdout as unknown as T);
+            finish(resolve, stdout as unknown as T);
           }
         } else {
-          reject(
+          finish(
+            reject,
             new IndraError(
               `Command failed: indra ${args.join(" ")}`,
               code ?? 1,
@@ -314,7 +341,8 @@ export class IndraClient {
       });
 
       proc.on("error", (err) => {
-        reject(
+        finish(
+          reject,
           new IndraError(
             `Failed to execute indra: ${err.message}`,
             -1,
