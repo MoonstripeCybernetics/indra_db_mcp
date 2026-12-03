@@ -236,8 +236,10 @@ export class IndraClient {
       }
       
       console.error(`[indra_db_mcp] Initializing new database at ${this.config.databasePath}`);
-      // Pass skipInit=true to prevent infinite recursion
-      await this.exec(["init"], true);
+      // Call _execInternal directly: routing init through this.exec would
+      // chain onto the queue that is already executing this very callback,
+      // deadlocking the queue before any child process is spawned.
+      await this._execInternal(["init"], true);
     }
   }
 
