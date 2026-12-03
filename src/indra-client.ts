@@ -286,9 +286,9 @@ export class IndraClient {
       let stderr = "";
       let settled = false;
 
-      // Bun's child_process.spawn does not reliably honor the `timeout`
-      // option (CI: embedding-backed commands hang past the test timeout),
-      // so enforce the timeout ourselves and kill the child explicitly.
+      // Enforce the timeout ourselves: the spawn `timeout` option is not
+      // reliably honored in this Bun version, so kill the child explicitly.
+      // (CI: commands stalled long past the test timeout.)
       const finish = (fn: (v: any) => void, value: any) => {
         if (settled) return;
         settled = true;
