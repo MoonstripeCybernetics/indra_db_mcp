@@ -1,5 +1,7 @@
 # indra_db_mcp
 
+[![CI](https://github.com/MoonstripeCybernetics/indra_db_mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MoonstripeCybernetics/indra_db_mcp/actions/workflows/ci.yml)
+
 > **Persistent memory for AI reasoning and decisions.**
 
 An MCP server that gives AI agents memory that persists across sessions. Built on [indra_db](https://github.com/MoonstripeCybernetics/indra_db) — a git-like database for versioned thoughts.

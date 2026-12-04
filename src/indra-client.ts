@@ -236,8 +236,10 @@ export class IndraClient {
       }
       
       console.error(`[indra_db_mcp] Initializing new database at ${this.config.databasePath}`);
-      // Pass skipInit=true to prevent infinite recursion
-      await this.exec(["init"], true);
+      // Call _execInternal directly: routing init through this.exec would
+      // chain onto the queue that is already executing this very callback,
+      // deadlocking the queue before any child process is spawned.
+      await this._execInternal(["init"], true);
     }
   }
 
@@ -278,12 +280,38 @@ export class IndraClient {
     const fullArgs = ["-d", this.config.databasePath, "-f", "json", "--embedder", "hf", ...args];
 
     return new Promise((resolve, reject) => {
-      const proc = spawn(this.binaryPath!, fullArgs, {
-        timeout: this.config.timeout,
-      });
+      const proc = spawn(this.binaryPath!, fullArgs);
 
       let stdout = "";
       let stderr = "";
+      let settled = false;
+
+      // Enforce the timeout ourselves: the spawn `timeout` option is not
+      // reliably honored in this Bun version, so kill the child explicitly.
+      // (CI: commands stalled long past the test timeout.)
+      const finish = (fn: (v: any) => void, value: any) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn(value);
+      };
+
+      const timer = setTimeout(() => {
+        try {
+          proc.kill("SIGKILL");
+        } catch {
+          // already gone
+        }
+        finish(
+          reject,
+          new IndraError(
+            `Command timed out after ${this.config.timeout}ms: indra ${args.join(" ")}`,
+            -1,
+            stderr || stdout,
+            ["indra", ...fullArgs]
+          )
+        );
+      }, this.config.timeout);
 
       proc.stdout.on("data", (d) => (stdout += d.toString()));
       proc.stderr.on("data", (d) => (stderr += d.toString()));
@@ -293,16 +321,17 @@ export class IndraClient {
           try {
             // Handle empty output (some commands may not return JSON)
             if (!stdout.trim()) {
-              resolve({} as T);
+              finish(resolve, {} as T);
               return;
             }
-            resolve(JSON.parse(stdout) as T);
+            finish(resolve, JSON.parse(stdout) as T);
           } catch (e) {
             // If JSON parsing fails, return raw output
-            resolve(stdout as unknown as T);
+            finish(resolve, stdout as unknown as T);
           }
         } else {
-          reject(
+          finish(
+            reject,
             new IndraError(
               `Command failed: indra ${args.join(" ")}`,
               code ?? 1,
@@ -314,7 +343,8 @@ export class IndraClient {
       });
 
       proc.on("error", (err) => {
-        reject(
+        finish(
+          reject,
           new IndraError(
             `Failed to execute indra: ${err.message}`,
             -1,
