@@ -9,11 +9,9 @@ You have persistent memory through Indra. **Use it.**
 - ❌ "User wants a todo app" (fact — useless later)
 - ✅ "Chose REST over GraphQL because: simple CRUD, team knows Express, MVP timeline" (reasoning — valuable later)
 
-## `indra_remember` — Your Primary Tool
+## `indra_remember` — Record Your Reasoning
 
-This is your most important tool. Call it liberally.
-
-**CALL IT WHEN:**
+This is how you build continuity. Record when you:
 - You make a recommendation → Record WHY
 - You change direction → Record WHAT SHIFTED
 - You complete a task → Record WHAT WORKED

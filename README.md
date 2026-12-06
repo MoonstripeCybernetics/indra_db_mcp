@@ -193,6 +193,12 @@ indra remote add origin username/my-memory
 indra push origin
 ```
 
+## Design Notes: Tool Instructions & Writes
+
+**Tool-description wording.** `indra_remember` tool descriptions were tuned via A/B experiments (see [experiments/README.md](experiments/README.md) and [experiments/RESEARCH.md](experiments/RESEARCH.md)). Across variants tested (v0.1.17–v0.1.21, ~10–20 trials each), remember-call rates were 35%–100% with Wilson 95% confidence intervals that all overlapped — no variant was statistically distinguishable from another; ~85 trials per variant would be needed to detect a 15% difference. The descriptions also leaned on persuasive phrasing like "don't ask permission, just do it". That phrasing was softened: descriptions now assert use ("Use it whenever you have something reasoned worth keeping") without implying that confirmation or user intent should be skipped. The A/B trial files remain in the repo as evidence; the conclusion is that the wording was not robustly better, so we do not claim it is.
+
+**Write confirmation.** `indra_remember` (create/update), `indra_branch`, and `indra_experiment` write to the local `.indra` store without confirmation. There is no confirmation path: calling a write tool records or branches immediately. For destructive-ish operations (overwriting an existing thought id), the tool resolves the id first, updates in place, and otherwise creates a new entry — no undo and no prompt. If you want confirmations, gate the writes in your agent client, not the server.
+
 ## License
 
 MIT
