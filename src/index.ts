@@ -160,7 +160,7 @@ server.tool(
   "indra_remember",
   `Capture your reasoning — the WHY behind decisions.
 
-THIS IS YOUR PRIMARY TOOL. Use it liberally.
+Use it whenever you have something reasoned worth keeping.
 
 CALL THIS WHEN you:
 - Make a recommendation (record WHY you chose this approach)
